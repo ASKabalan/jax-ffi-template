@@ -20,16 +20,48 @@ ffi::Error AddElementImpl(cudaStream_t stream, float scaler, ffi::Buffer<ffi::Da
 
 XLA_FFI_DEFINE_HANDLER_SYMBOL(AddElement, AddElementImpl,
                               ffi::Ffi::Bind()
-                                      .Ctx<ffi::PlatformStream<cudaStream_t>>()
-                                      .Attr<float>("scaler")  // scaler
+                              .Ctx<ffi::PlatformStream<cudaStream_t>>()
+                                      .Attr<double>("scaler")  // scaler
                                       .Arg<ffi::Buffer<ffi::DataType::F32>>()
                                       .Ret<ffi::Buffer<ffi::DataType::F32>>()  // y
 );
 
+ffi::Error ComplexOperationImpl(cudaStream_t stream, double scalar,
+                                ffi::Buffer<ffi::DataType::F32> a,
+                                ffi::Result<ffi::Buffer<ffi::DataType::F32>> a_out,
+                                ffi::Result<ffi::Buffer<ffi::DataType::F32>> b_out) {
+    complex_operation(scalar, a.typed_data(), a_out->typed_data(), b_out->typed_data(), 
+                      a.element_count(), b_out->element_count(), stream);
+    return ffi::Error::Success();
+}
+
+XLA_FFI_DEFINE_HANDLER_SYMBOL(ComplexOperation, ComplexOperationImpl,
+                              ffi::Ffi::Bind()
+                              .Ctx<ffi::PlatformStream<cudaStream_t>>()
+                              .Attr<double>("scalar")
+                              .Arg<ffi::Buffer<ffi::DataType::F32>>() // a
+                              .Ret<ffi::Buffer<ffi::DataType::F32>>() // a_out
+                              .Ret<ffi::Buffer<ffi::DataType::F32>>() // b_out
+);
+
+ffi::Error ComplexOperationVoidAImpl(cudaStream_t stream, double scalar,
+                                     ffi::Buffer<ffi::DataType::F32> a,
+                                     ffi::Result<ffi::Buffer<ffi::DataType::F32>> b_out) {
+    complex_operation_void_a(scalar, a.typed_data(), b_out->typed_data(), 
+                             a.element_count(), b_out->element_count(), stream);
+    return ffi::Error::Success();
+}
+
+XLA_FFI_DEFINE_HANDLER_SYMBOL(ComplexOperationVoidA, ComplexOperationVoidAImpl,
+                              ffi::Ffi::Bind()
+                              .Ctx<ffi::PlatformStream<cudaStream_t>>()
+                              .Attr<double>("scalar")
+                              .Arg<ffi::Buffer<ffi::DataType::F32>>() // a (Input, but we write to it!)
+                              .Ret<ffi::Buffer<ffi::DataType::F32>>() // b_out
+);
+
 template <typename T>
 nb::capsule EncapsulateFfiCall(T *fn) {
-    // This check is optional, but it can be helpful for avoiding invalid
-    // handlers.
     static_assert(std::is_invocable_r_v<XLA_FFI_Error *, T, XLA_FFI_CallFrame *>,
                   "Encapsulated function must be and XLA FFI handler");
     return nb::capsule(reinterpret_cast<void *>(fn));
@@ -38,6 +70,8 @@ nb::capsule EncapsulateFfiCall(T *fn) {
 nb::dict Registrations() {
     nb::dict d;
     d["add_element"] = EncapsulateFfiCall(AddElement);
+    d["complex_operation"] = EncapsulateFfiCall(ComplexOperation);
+    d["complex_operation_void_a"] = EncapsulateFfiCall(ComplexOperationVoidA);
     return d;
 }
 

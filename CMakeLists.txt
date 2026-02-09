@@ -1,7 +1,14 @@
 cmake_minimum_required(VERSION 3.19...3.25)
 
+find_program(NVHPC_CXX_BIN "nvc++" REQUIRED)
+set(CMAKE_CXX_COMPILER ${NVHPC_CXX_BIN})
+add_compile_definitions(_GLIBCXX_USE_CXX11_ABI=1)
+add_compile_definitions(__GXX_ABI_VERSION=1013)
+# set CXXFLAGS for NVHPC compiler
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -noswitcherror")
 
 project(NCCL_API_Bench LANGUAGES CXX CUDA)
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CUDA_STANDARD 17)
 # Set default build type to Release
